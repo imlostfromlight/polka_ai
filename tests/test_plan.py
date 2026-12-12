@@ -4,7 +4,7 @@ import pytest
 
 from metrix.config import MAX_NEW_PER_REP, MAX_NEW_PER_SHOP
 from metrix.forecast import Forecast
-from metrix.money import SCENARIOS, expected_money, placement_money
+from metrix.money import SCENARIOS, chance_to_sell_a_pack, expected_money, placement_money
 from metrix.plan import empty_shelves, is_dead, new_placements, supervisor_summary
 
 
@@ -30,6 +30,13 @@ def test_should_value_a_risky_placement_below_a_safe_one():
 def test_should_spread_outcomes_as_wide_as_the_forecast_error():
     assert SCENARIOS.mean() == pytest.approx(0, abs=1e-9)
     assert SCENARIOS.std() == pytest.approx(1)
+
+
+def test_should_know_the_chance_to_sell_a_pack():
+    chance = chance_to_sell_a_pack(np.array([1.0, 6.0, 60.0]), np.full(3, 0.5), pack=12)
+    assert chance[0] < 0.05
+    assert chance[1] == pytest.approx(0.5, abs=0.05)
+    assert chance[2] > 0.95
 
 
 def test_should_list_as_current_only_products_that_sell(solution):

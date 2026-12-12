@@ -1,14 +1,19 @@
 """All hypotheses. To test a new one, write a class with `key`, `claim` and `check`, then add it here."""
 
-from metrix.hypotheses.accuracy import BiggestMisses, EvenAccuracy, FirstOrders
+from metrix.hypotheses.accuracy import BiggestMisses, EvenAccuracy, FirstOrders, Overestimate
 from metrix.hypotheses.base import Hypothesis
 from metrix.hypotheses.better_method import BetterMethod
 from metrix.hypotheses.cannibalisation import Cannibalisation
-from metrix.hypotheses.categories_check import DemandLevels, StableCategories
+from metrix.hypotheses.categories_check import BuyerLabels, DemandLevels, StableCategories
 from metrix.hypotheses.combo import Combo
-from metrix.hypotheses.dead_stock import DeadStock, HopelessPlacements
+from metrix.hypotheses.dead_stock import DeadStock, HopelessPlacements, OwnRhythm
+from metrix.hypotheses.five_types import FiveTypes
+from metrix.hypotheses.formats import BigFormats
 from metrix.hypotheses.plan_value import PlanValue
 from metrix.hypotheses.replay import Replay
+from metrix.hypotheses.rich_districts import RichDistricts
+from metrix.hypotheses.slow_start import SlowStart
+from metrix.hypotheses.surer_plan import SurerPlan
 
 HYPOTHESES: tuple[Hypothesis, ...] = (
     BetterMethod("beats_starter", "Наш метод точнее базового решения", "votes", "starter", ("starter",)),
@@ -39,4 +44,12 @@ HYPOTHESES: tuple[Hypothesis, ...] = (
     DemandLevels(),
     StableCategories(),
     PlanValue(),
+    FiveTypes(),
+    SurerPlan(),
+    BuyerLabels(),
+    Overestimate(),
+    SlowStart(),
+    BigFormats(),
+    OwnRhythm(),
+    RichDistricts(),
 )

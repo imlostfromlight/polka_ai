@@ -11,6 +11,7 @@ from metrix.correction import correct
 from metrix.forecast import Forecast
 from metrix.history import build_history
 from metrix.hypotheses.base import Finding, Lab, Verdict
+from metrix.methods.shop_level import shop_levels, typical_and_gap
 from metrix.methods.votes import fit_votes
 from metrix.metrics import error_ratio
 from metrix.shops import area_class, shop_class
@@ -52,6 +53,34 @@ class DemandLevels:
         ours, starter = errors[f"{TIERS} уровней спроса"], errors["по типу точки (базовое)"]
         evidence = f"ошибка {ours:.2f} раза при {TIERS} уровнях против {starter:.2f} по типу точки"
         return Finding(Verdict.YES if ours < starter else Verdict.NO, evidence, table)
+
+
+@dataclass(frozen=True)
+class BuyerLabels:
+    key: str = "buyer_labels"
+    claim: str = "Один ярлык «кто сюда ходит» на всю точку лучше, чем деление по площади"
+
+    def check(self, lab: Lab) -> Finding:
+        forecast, outlets = honest_grid(lab), lab.dataset.outlets
+        types = lab.solution.buyer_types
+        _, gap = typical_and_gap(lab.history)
+        main_buyer = np.unique(types)[shop_levels(gap, types).argmax(1)]
+        chain = outlets["is_key_account"].to_numpy() == 1
+        labels = {"по площади": area_class(outlets), "по главному покупателю": np.where(chain, "KA", main_buyer)}
+        errors = {
+            name: category_error(lab, np.repeat(label.astype(str)[:, None], len(types), 1), forecast.units)
+            for name, label in labels.items()
+        }
+        ours = category_error(
+            lab, lab.solution.categories["category"].to_numpy().reshape(lab.history.shape), forecast.units
+        )
+        evidence = (
+            f"ошибка с одним ярлыком {errors['по главному покупателю']:.2f} раза, "
+            f"по площади {errors['по площади']:.2f}; "
+            f"если к покупателю добавить силу спроса на каждый товар, {ours:.2f}"
+        )
+        better = errors["по главному покупателю"] < errors["по площади"]
+        return Finding(Verdict.YES if better else Verdict.NO, evidence)
 
 
 @dataclass(frozen=True)

@@ -11,6 +11,7 @@ from metrix.hypotheses.base import Finding, Lab, Verdict, log_error, range_by_sh
 from metrix.metrics import error_ratio
 
 EVEN = 1.15
+NOTICEABLE_OVERESTIMATE = 1.2
 
 
 def answered(lab: Lab) -> pd.DataFrame:
@@ -49,6 +50,24 @@ class EvenAccuracy:
             f"хуже всего {worst['значение']} ({worst['наше']:.2f} раза)"
         )
         return Finding(Verdict.YES if worst["наше"] < EVEN * best["наше"] else Verdict.NO, evidence, table)
+
+
+@dataclass(frozen=True)
+class Overestimate:
+    key: str = "overestimate"
+    claim: str = "Если судить по точкам, где товар уже стоит, ожидания по новинкам завышены"
+
+    def check(self, lab: Lab) -> Finding:
+        cells = answered(lab)
+        times = cells["starter"] / cells["units_per_month"].clip(lower=0.5)
+        by_group = times.groupby(cells["group"]).median().round(1).sort_values()
+        table = by_group.rename("завышено, раз").reset_index()
+        evidence = (
+            f"обычная пара завышена в {times.median():.1f} раза, сильнее всего {by_group.index[-1]} "
+            f"(в {by_group.iloc[-1]:.1f}); наш прогноз это уже учитывает: сумма прогноза к факту "
+            f"{cells['ours'].sum() / cells['units_per_month'].sum():.2f}"
+        )
+        return Finding(Verdict.YES if times.median() > NOTICEABLE_OVERESTIMATE else Verdict.NO, evidence, table)
 
 
 @dataclass(frozen=True)
