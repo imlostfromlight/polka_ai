@@ -17,6 +17,7 @@ from metrix.history import History
 from metrix.methods.registry import method
 from metrix.methods.votes import VotesModel
 from metrix.money import expected_money, packs_in_two_months
+from metrix.shops import is_chain
 
 COLUMNS = ["rep_id", "outlet_id", "sku_id", "action", "units", "amount_kzt", "kg", "reason"]
 ACTIONS = ("current", "new", "do_not_sell")
@@ -47,13 +48,15 @@ def empty_shelves(history: History, answers: pd.DataFrame) -> pd.DataFrame:
             "sku_id": skus["sku_id"].to_numpy(),
             "price": skus["price_kzt"].to_numpy(),
             "pack": skus["min_pack"].to_numpy(),
+            "chain": is_chain(outlets),
         }
     )
 
 
 def _best_per_rep(table: pd.DataFrame, by: str, per_rep: int) -> pd.DataFrame:
     ranked = table.sort_values([by, "outlet_id", "sku_id"], ascending=[False, True, True])
-    return ranked[ranked.groupby("outlet_id").cumcount() < MAX_NEW_PER_SHOP].groupby("rep_id").head(per_rep)
+    allowed = ranked["chain"] | (ranked.groupby("outlet_id").cumcount() < MAX_NEW_PER_SHOP)
+    return ranked[allowed].groupby("rep_id").head(per_rep)
 
 
 def new_placements(shelves: pd.DataFrame, forecast: Forecast, model: VotesModel, history: History) -> pd.DataFrame:

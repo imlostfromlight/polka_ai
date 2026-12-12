@@ -6,6 +6,7 @@ import pandas as pd
 from metrix.config import TIERS
 from metrix.forecast import Forecast
 from metrix.history import History
+from metrix.shops import is_chain
 
 CHAIN = "сеть"
 LEVELS = {
@@ -31,7 +32,7 @@ def build_categories(forecast: Forecast, history: History, buyer_types: np.ndarr
     if tiers not in LEVELS:
         raise ValueError(f"категорий на товар должно быть от 3 до 6, а не {tiers}")
     outlets, skus = history.dataset.outlets, history.dataset.skus
-    chain = outlets["is_key_account"].to_numpy() == 1
+    chain = is_chain(outlets)
     names = np.full(history.shape, CHAIN, dtype=object)
     for col, buyers in enumerate(buyer_types):
         labels = np.array([f"{buyers}: {level}" for level in LEVELS[tiers]], dtype=object)

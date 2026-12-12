@@ -31,7 +31,7 @@ class PlanValue:
         table = pd.DataFrame([self._result(name, cells, score) for name, score in ranking.items()])
         starter, ours = table.iloc[0], table.iloc[1]
         evidence = (
-            f"по {PER_REP} постановок на ТП из пар с ответом: {ours['млн ₸']:.1f} млн ₸ за 2 месяца против "
+            f"по {PER_REP} постановок на ТП из пар с ответом: {ours['млн ₸']:.1f} млн ₸ по правилу кейса против "
             f"{starter['млн ₸']:.1f}, неудачных {ours['неудачных, %']:.0f}% против {starter['неудачных, %']:.0f}%"
         )
         return Finding(Verdict.YES if ours["млн ₸"] > starter["млн ₸"] else Verdict.NO, evidence, table)

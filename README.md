@@ -4,16 +4,31 @@
 
 ## Запуск
 
-Нужен Python 3.11 или новее. Проверено на 3.11, 3.12 и 3.14, ответ совпадает полностью.
+Нужен **Python 3.12**. Версии библиотек закреплены в `requirements.txt`.
 
 ```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 python -m metrix
 ```
 
 Перед запуском положите папку `data/` из архива кейса в корень репозитория. Другой путь задаётся в одном месте, `DATA` в `metrix/config.py`, или при запуске: `python -m metrix --data путь/к/data`.
 
-Через несколько секунд в `submission/` появятся `categories.csv`, `forecast.csv`, `plan.csv` и `method.md`.
+Первый запуск после установки занимает до двух минут, следующие несколько секунд. В `submission/` появятся `categories.csv`, `forecast.csv`, `plan.csv` и `method.md`. Повторный запуск даёт тот же ответ.
+
+## Архив для таблицы результатов
+
+В архиве только три файла, в названии номер команды:
+
+```bash
+cd submission
+zip ../team-НОМЕР.zip categories.csv forecast.csv plan.csv
+```
+
+## Презентация
+
+Слайды лежат в [presentation/](presentation/). На втором слайде видео о проблеме. В заметках к каждому слайду написано, что говорить и что за этим стоит.
 
 ## Остальные команды
 
@@ -39,7 +54,7 @@ tests/                                     тесты на маленьком п
 
 ## Как проверить новую гипотезу
 
-Гипотезы команды и что из них вышло собраны в [HYPOTHESES.md](HYPOTHESES.md).
+Гипотезы команды и что из них вышло собраны в [HYPOTHESES.md](HYPOTHESES.md). Какие методы прогноза мы пробовали и почему оставили этот, написано в [RESEARCH.md](RESEARCH.md).
 
 Создайте файл в `metrix/hypotheses/`, затем импортируйте класс в `metrix/hypotheses/registry.py` и добавьте в список. В `lab` уже есть данные, история, готовое решение и честные прогнозы.
 

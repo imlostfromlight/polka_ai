@@ -16,6 +16,11 @@ def shop_class(outlets: pd.DataFrame) -> np.ndarray:
     return np.where(outlets["is_key_account"] == 1, "KA", outlets["type"])
 
 
+def is_chain(outlets: pd.DataFrame) -> np.ndarray:
+    """Key accounts: they already carry almost the whole range."""
+    return outlets["is_key_account"].to_numpy() == 1
+
+
 def area_class(outlets: pd.DataFrame) -> np.ndarray:
     """The usual 50 / 100 / 200 m2 split, with key accounts apart."""
     area = outlets["area_m2"].fillna(outlets.groupby("type")["area_m2"].transform("median")).fillna(0)

@@ -14,7 +14,7 @@ from metrix.hypotheses.base import Finding, Lab, Verdict
 from metrix.methods.shop_level import shop_levels, typical_and_gap
 from metrix.methods.votes import fit_votes
 from metrix.metrics import error_ratio
-from metrix.shops import area_class, shop_class
+from metrix.shops import area_class, is_chain, shop_class
 
 
 def honest_grid(lab: Lab) -> Forecast:
@@ -65,7 +65,7 @@ class BuyerLabels:
         types = lab.solution.buyer_types
         _, gap = typical_and_gap(lab.history)
         main_buyer = np.unique(types)[shop_levels(gap, types).argmax(1)]
-        chain = outlets["is_key_account"].to_numpy() == 1
+        chain = is_chain(outlets)
         labels = {"по площади": area_class(outlets), "по главному покупателю": np.where(chain, "KA", main_buyer)}
         errors = {
             name: category_error(lab, np.repeat(label.astype(str)[:, None], len(types), 1), forecast.units)

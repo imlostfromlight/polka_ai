@@ -15,9 +15,9 @@ def packs_in_two_months(units: ArrayLike, pack: ArrayLike) -> np.ndarray:
 
 
 def placement_money(units: ArrayLike, price: ArrayLike, pack: ArrayLike) -> np.ndarray:
-    """Two months of sales, or minus one pack when not even that pack sells."""
+    """One month of sales, or minus one pack when not even that pack sells in two months."""
     sells = packs_in_two_months(units, pack) >= 1
-    return np.where(sells, MONTHS_TO_SELL_A_PACK * np.asarray(units, float) * price, -np.asarray(pack * price, float))
+    return np.where(sells, np.asarray(units, float) * price, -np.asarray(pack * price, float))
 
 
 def _outcomes(units: np.ndarray, spread: np.ndarray) -> list[np.ndarray]:

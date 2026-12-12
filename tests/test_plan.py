@@ -6,6 +6,7 @@ from metrix.config import MAX_NEW_PER_REP, MAX_NEW_PER_SHOP
 from metrix.forecast import Forecast
 from metrix.money import SCENARIOS, chance_to_sell_a_pack, expected_money, placement_money
 from metrix.plan import empty_shelves, is_dead, new_placements, supervisor_summary
+from metrix.shops import is_chain
 
 
 def new_rows(solution):
@@ -16,14 +17,14 @@ def test_should_lose_one_pack_when_it_does_not_sell_in_two_months():
     assert placement_money(units=5, price=100, pack=12) == -1200
 
 
-def test_should_earn_two_months_of_sales_otherwise():
-    assert placement_money(units=6, price=100, pack=12) == 1200
+def test_should_earn_one_month_of_sales_otherwise():
+    assert placement_money(units=6, price=100, pack=12) == 600
 
 
 def test_should_value_a_risky_placement_below_a_safe_one():
     safe = expected_money(np.array([7.0]), np.array([0.01]), price=100, pack=12)
     risky = expected_money(np.array([7.0]), np.array([0.9]), price=100, pack=12)
-    assert safe[0] == pytest.approx(1400, rel=0.05)
+    assert safe[0] == pytest.approx(700, rel=0.05)
     assert risky[0] < safe[0]
 
 
@@ -43,9 +44,32 @@ def test_should_list_as_current_only_products_that_sell(solution):
     assert (solution.plan.loc[solution.plan["action"] == "current", "units"] > 0).all()
 
 
-def test_should_respect_the_limits_per_rep_and_shop(solution):
+def test_should_respect_the_limits_per_rep_and_shop(solution, dataset):
+    chains = dataset.outlets.loc[is_chain(dataset.outlets), "outlet_id"]
+    ordinary = new_rows(solution)[~new_rows(solution)["outlet_id"].isin(chains)]
     assert new_rows(solution).groupby("rep_id").size().max() <= MAX_NEW_PER_REP
-    assert new_rows(solution).groupby("outlet_id").size().max() <= MAX_NEW_PER_SHOP
+    assert ordinary.groupby("outlet_id").size().max() <= MAX_NEW_PER_SHOP
+
+
+def test_should_limit_new_products_in_ordinary_shops_but_not_in_chains(solution, history, dataset):
+    shelves = empty_shelves(history, dataset.answers.iloc[:0])
+    roomy = shelves["row"].mode()[0]
+    units = np.where(np.arange(history.shape[0])[:, None] == roomy, 9000.0, 100.0) * np.ones(history.shape)
+    great = Forecast(units=units, spread=np.full(history.shape, 0.1))
+
+    def offered(chain):
+        chosen = new_placements(shelves.assign(chain=chain), great, solution.model, history)
+        return (chosen["row"] == roomy).sum()
+
+    assert offered(chain=False) == MAX_NEW_PER_SHOP
+    assert offered(chain=True) > MAX_NEW_PER_SHOP
+
+
+def test_should_mark_shelves_of_chains(history, dataset):
+    shelves = empty_shelves(history, dataset.answers.iloc[:0])
+    chains = set(dataset.outlets.loc[is_chain(dataset.outlets), "outlet_id"])
+    assert shelves["chain"].any()
+    assert (shelves["chain"] == shelves["outlet_id"].isin(chains)).all()
 
 
 def test_should_offer_only_own_shops(solution, dataset):
