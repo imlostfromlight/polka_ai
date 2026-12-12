@@ -71,6 +71,35 @@ for rid, rp in data["reps"].items():
     rp["pairs"] = rp["outlets"] * len(s)
     rp["empty"] = rp["pairs"] - int((pl.action == "current").sum())
     rp["dead"] = int(pl.reason.str.startswith("Завезли один раз").sum())
+# facts that make each plan row specific: nearest similar shops that already sell the product, how fast a pack
+# goes, who buys it, and how such placements went in this type of shop during the year
+from metrix.correction import is_failed, placed_later
+pairs = e.h.pairs
+standing = pairs[pairs.deliveries >= 2]
+tried = pairs[placed_later(e.h)].merge(o[["outlet_id", "type"]], on="outlet_id")
+tried = tried.assign(failed=is_failed(tried))
+fail_by = tried.groupby(["sku_id", "type"])["failed"].agg(["mean", "size"])
+profile = np.nan_to_num(m.mean)
+type_of = dict(zip(o.outlet_id, o.type)); name_of = dict(zip(s.sku_id, s.name)); buyer_of = dict(zip(s.sku_id, e.buyer))
+def num_(x): return f"{x:,.0f}".replace(",", " ")
+for rid, rp in data["reps"].items():
+    for r in rp["new"]:
+        i, sid = row_of[r["outlet_id"]], r["sku_id"]
+        sellers = standing[standing.sku_id == sid]
+        idx = np.array([row_of[x] for x in sellers.outlet_id])
+        near = idx[np.argsort(((profile[idx] - profile[i]) ** 2).sum(1))[:5]]
+        rates = sellers.set_index("outlet_id").target_rate
+        ids = [o.outlet_id[j] for j in near]
+        lo, hi = np.percentile([rates[x] for x in ids], [0, 100])
+        facts = [f"5 самых похожих точек, где товар уже стоит ({', '.join(ids[:3])}…), берут его по {num_(lo)}–{num_(hi)} шт. в месяц."]
+        days = 30 * pack_of[sid] / max(r["units"], 0.1)
+        facts.append(f"Партия {pack_of[sid]} шт. уйдёт быстрее чем за неделю." if days < 7 else f"Партия {pack_of[sid]} шт. уйдёт примерно за {round(days)} дн." if days < 60 else f"Партия {pack_of[sid]} шт. уйдёт примерно за {round(days)} дн., это дольше 2 месяцев.")
+        t = type_of[r["outlet_id"]]
+        if (sid, t) in fail_by.index and fail_by.loc[(sid, t), "size"] >= 5:
+            fm, fn = fail_by.loc[(sid, t)]
+            facts.append(f"Тип точки «{t}»: за год этот товар ставили {int(fn)} раз, без второго заказа {round(100 * fm)}%.")
+        facts.append(f"Кто покупает: {buyer_of[sid]}.")
+        r["facts"] = facts; r["type"] = t
 # every hypothesis of the repo, with its table: the site shows the same numbers as the report and the slides
 from metrix.hypotheses.base import Lab
 from metrix.hypotheses.registry import HYPOTHESES

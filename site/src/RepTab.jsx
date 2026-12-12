@@ -40,16 +40,18 @@ export default function RepTab({ meta }) {
               <b className="n">{i + 1}</b>
               <div className="nm">{r.name} <span className="muted">→ {r.outlet_id}</span></div>
               <div className="mini right">{Math.round(r.units)} шт. · +{fmt(r.amount_kzt)} ₸ · <Chance p={r.chance} short /></div>
-              {open === r && <div className="inline-why"><b>Вероятность продажи {Math.min(99, Math.round(r.chance * 100))}%.</b> {r.reason}</div>}
+              {open === r && <div className="inline-why"><b>Вероятность продажи {Math.min(99, Math.round(r.chance * 100))}%.</b> {r.reason}
+                {r.facts && <ul className="facts-list">{r.facts.map((f) => <li key={f}>{f}</li>)}</ul>}</div>}
             </button>))}</div>
         </section>
         <section className="col card3">
           {open ? <>
             <h3 className="sub">{open.name}</h3>
-            <p className="hint">Точка {open.outlet_id}</p>
+            <p className="hint">Точка {open.outlet_id}{open.type ? `, ${open.type}` : ""}</p>
             <div className="ringbox"><Ring p={open.chance} /><div><b>Вероятность продажи</b>
               <p className="mini muted">Шанс, что за 2 месяца уйдёт хотя бы одна партия. На проверке такие постановки продавались примерно так же часто.</p></div></div>
             <div className="why"><small>Почему</small><p>{open.reason}</p></div>
+            {open.facts && <ul className="facts-list">{open.facts.map((f) => <li key={f}>{f}</li>)}</ul>}
             <div className="facts"><span>Ждём <b>{Math.round(open.units)} шт.</b> в месяц</span><span><b>+{fmt(open.amount_kzt)} ₸</b> в месяц</span></div>
           </> : <p className="hint">Нажмите на строку плана.</p>}
         </section>
