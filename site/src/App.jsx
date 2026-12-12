@@ -34,7 +34,7 @@ export default function App() {
       <aside className="menu">
         <div className="logo">Полка<span>.ai</span></div>
         <nav>{TABS.map(([k, label]) => (
-          <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
+          <button key={k} className={tab === k ? "on" : ""} onClick={(e) => { setTab(k); e.currentTarget.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); window.scrollTo({ top: 0 }); }}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[k]} /></svg>{label}</button>))}</nav>
         <div className="note">Прототип команды для кейса metrix на хакатоне XCELERATE. Данные кейса синтетические.</div>
       </aside>

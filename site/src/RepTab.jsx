@@ -40,6 +40,7 @@ export default function RepTab({ meta }) {
               <b className="n">{i + 1}</b>
               <div className="nm">{r.name} <span className="muted">→ {r.outlet_id}</span></div>
               <div className="mini right">{Math.round(r.units)} шт. · +{fmt(r.amount_kzt)} ₸ · <Chance p={r.chance} short /></div>
+              {open === r && <div className="inline-why"><b>Вероятность продажи {Math.min(99, Math.round(r.chance * 100))}%.</b> {r.reason}</div>}
             </button>))}</div>
         </section>
         <section className="col card3">

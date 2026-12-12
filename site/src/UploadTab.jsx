@@ -39,7 +39,7 @@ export default function UploadTab() {
     && KINDS.shipments.need.every((c) => files.shipments.cols.includes(c)) && (files.shipments.cols.includes("month") || files.shipments.cols.includes("date"));
   const run = async (src = files) => {
     setErr(""); setRes(null); setOpen(null); setBusy(0.01);
-    try { const r = await analyze({ outlets: src.outlets.rows, shipments: src.shipments.rows, reps: src.reps?.rows }, setBusy); setRes(r); setView("plan"); }
+    try { const r = await analyze({ outlets: src.outlets.rows, shipments: src.shipments.rows, reps: src.reps?.rows }, setBusy); setRes(r); setView("plan"); if (innerWidth < 700) setTimeout(() => document.querySelector(".upload2 .right")?.scrollIntoView({ behavior: "smooth" }), 50); }
     catch (e) { setErr(e.message); } finally { setBusy(0); }
   };
   const sample = async () => {
@@ -112,7 +112,7 @@ export default function UploadTab() {
             {view === "plan" && <div className="tbl"><div className="tr th p"><span>Товар</span><span>Точка</span><span>ТП</span><span>Шт./мес</span><span>₸ в месяц</span><span>Шанс</span></div>
               <div className="tbody">{plan.map((p) => { const k = p.outlet_id + p.sku_id; return (
                 <div key={k} className={"tr p pick" + (open === k ? " on" : "")} onClick={() => setOpen(open === k ? null : k)}>
-                  <span><b>{p.name}</b></span><span>{p.outlet_id}</span><span>{p.rep_id}</span><span>{Math.round(p.units)}</span><span>+{fmt(p.amount_kzt)}</span><span><Chance p={p.chance} short /></span>
+                  <span className="c-name"><b>{p.name}</b></span><span className="c-shop">{p.outlet_id}</span><span className="c-rep">{p.rep_id}</span><span className="c-units">{Math.round(p.units)} шт.</span><span className="c-kzt">+{fmt(p.amount_kzt)} ₸</span><span className="c-ch"><Chance p={p.chance} short /></span>
                   {open === k && <p className="reason">{p.reason}</p>}
                 </div>); })}</div></div>}
             {view === "team" && <div className="tbl"><div className="tr th t"><span>ТП</span><span>План, ₸ в месяц</span><span>Новых</span><span>Не возить</span></div>
