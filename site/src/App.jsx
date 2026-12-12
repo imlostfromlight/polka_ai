@@ -21,23 +21,54 @@ const ICONS = {
   upload: "M12 16V4M7 9l5-5 5 5M4 20h16",
   rep: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
 };
-const TABS = [["shop", "Подбор товаров"], ["map", "Карта Алматы"], ["districts", "Районы"], ["rep", "План ТП"], ["team", "Команда"], ["check", "Проверка на данных"], ["hypo", "Гипотезы"], ["model", "Точность модели"], ["upload", "Свои данные"]];
+ICONS.more = "M4 7h16M4 12h16M4 17h16";
+// key, label, short label for the phone tab bar, one line for the section list
+const TABS = [
+  ["shop", "Подбор товаров", "Подбор", "что поставить в точку"], ["map", "Карта Алматы", "Карта", "точки и что рядом"],
+  ["districts", "Районы", "Районы", "где товар идёт лучше"], ["rep", "План ТП", "План", "15 постановок на месяц"],
+  ["team", "Команда", "Команда", "сводка руководителя"], ["check", "Проверки", "Проверки", "провалы видно заранее"],
+  ["hypo", "Гипотезы", "Гипотезы", "Г1–Г8 и слабые места"], ["model", "Точность модели", "Точность", "37% → 7% неудач"],
+  ["upload", "Свои данные", "Данные", "загрузить свои CSV"],
+];
+const GROUPS = [["Работа ТП", ["shop", "map", "districts", "rep", "team"]], ["Почему мы уверены", ["check", "hypo", "model"]], ["Попробовать", ["upload"]]];
+const BAR = ["shop", "map", "rep", "team"];
+const byKey = Object.fromEntries(TABS.map((t) => [t[0], t]));
+const Icon = ({ k }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[k]} /></svg>;
 
 export default function App() {
   const [tab, setTab] = useState("shop");
   const [meta, setMeta] = useState(null);
   const [bytes, setBytes] = useState(0);
   const [error, setError] = useState("");
+  const [sheet, setSheet] = useState(false);
+  const go = (k) => { setTab(k); setSheet(false); window.scrollTo({ top: 0 }); };
   useEffect(() => { load(setBytes).then(() => api("/api/meta")).then((r) => setMeta(r.data)).catch((e) => setError(e.message)); }, []);
   return (
     <div className="shell">
       <aside className="menu">
         <div className="logo">Полка<span>.ai</span></div>
-        <nav>{TABS.map(([k, label]) => (
-          <button key={k} className={tab === k ? "on" : ""} onClick={(e) => { setTab(k); e.currentTarget.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); window.scrollTo({ top: 0 }); }}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[k]} /></svg>{label}</button>))}</nav>
+        <nav>{GROUPS.map(([g, keys]) => (
+          <div key={g} className="group"><small>{g}</small>
+            {keys.map((k) => <button key={k} className={tab === k ? "on" : ""} aria-current={tab === k ? "page" : undefined} onClick={() => go(k)}><Icon k={k} />{byKey[k][1]}</button>)}
+          </div>))}</nav>
         <div className="note">Прототип команды для кейса metrix на хакатоне XCELERATE. Данные кейса синтетические.</div>
       </aside>
+      <header className="topbar">
+        <div className="logo">Полка<span>.ai</span></div>
+        <button className="here" onClick={() => setSheet(true)} aria-label="Все разделы"><Icon k={tab} />{byKey[tab][1]}<span className="chev">▾</span></button>
+      </header>
+      <nav className="tabbar" aria-label="Разделы">
+        {BAR.map((k) => <button key={k} className={tab === k ? "on" : ""} onClick={() => go(k)}><Icon k={k} /><span>{byKey[k][2]}</span></button>)}
+        <button className={!BAR.includes(tab) || sheet ? "on" : ""} onClick={() => setSheet(true)}><Icon k="more" /><span>{BAR.includes(tab) ? "Ещё" : byKey[tab][2]}</span></button>
+      </nav>
+      {sheet && <div className="sheet" onClick={() => setSheet(false)}>
+        <div className="panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Все разделы">
+          <div className="grab" /><div className="phead"><b>Разделы</b><button onClick={() => setSheet(false)} aria-label="Закрыть">✕</button></div>
+          {GROUPS.map(([g, keys]) => <div key={g} className="pgroup"><small>{g}</small>
+            {keys.map((k) => <button key={k} className={tab === k ? "on" : ""} onClick={() => go(k)}><Icon k={k} /><span><b>{byKey[k][1]}</b><em>{byKey[k][3]}</em></span></button>)}
+          </div>)}
+        </div>
+      </div>}
       <div className="content">
         {error && <p className="error">Не удалось загрузить модель: {error}</p>}
         {!meta ? (
