@@ -41,7 +41,9 @@ function passport(p) {
   const area = p.area_m2 ?? D.area_median_by_type[type] ?? D.area_median_all;
   const ra = Math.log(area) - (D.logmean_by_type[type] ?? 0);
   const on = new Set([`type_${type}`, `locality_${p.locality}`, `district_${p.district}`]);
-  return [1, ra, ...D.dummies.map((d) => (on.has(d) ? 1 : 0))];
+  // district "*" is a shop whose case district is unknown (a real shop on the map): the average of all districts
+  const share = 1 / D.meta.districts.length;
+  return [1, ra, ...D.dummies.map((d) => (on.has(d) ? 1 : p.district === "*" && d.startsWith("district_") ? share : 0))];
 }
 
 function money(units, spread, price, pack) {
