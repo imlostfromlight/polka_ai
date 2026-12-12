@@ -5,7 +5,8 @@ import { api, fmt } from "./api.js";
 import { Chance } from "./ShopTab.jsx";
 
 // Real streets, buildings, schools and kindergartens of central Almaty (Overture Maps, built on OpenStreetMap).
-// The shops are real rows of the case data placed at made-up addresses: the case has no coordinates.
+// Real shops of a few blocks with their catchment areas from site/tools/build_shops.py. The case has no addresses,
+// so their sales are unknown: the forecast comes from the shop type and what is inside the catchment.
 const TYPES = {
   "киоск": ["#d9822b", 120], "кафе": ["#c2185b", 150], "магазин у дома": ["#0b5d63", 250], "продуктовый": ["#2e7d32", 350],
   "АЗС": ["#6b5ca5", 500], "супермаркет": ["#1565c0", 600], "сеть": ["#455a64", 600],
@@ -20,30 +21,19 @@ const KINDS = {
   pet: { label: "Зоотовары и ветклиники", buyer: "хозяева животных", boost: 0.25, color: "#6aa36f" },
 };
 const MAX_BOOST = 1.0;
-function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
-const meters = (a, b) => { const k = 111320, dx = (a[0] - b[0]) * k * Math.cos((a[1] * Math.PI) / 180), dy = (a[1] - b[1]) * k; return Math.hypot(dx, dy); };
-const kindOf = (s) => (s.is_key_account ? "сеть" : s.type);
 
-function placeShops(geo, shops) {
-  const r = rng(12), spots = geo.roads.filter((x) => x[0] <= 1).flatMap((x) => x[1]);
-  const byType = {};
-  Object.entries(shops).forEach(([id, s]) => (byType[kindOf(s)] ||= []).push(id));
-  const want = { "магазин у дома": 2, "продуктовый": 2, "киоск": 1, "кафе": 1, "АЗС": 1, "супермаркет": 1, "сеть": 2 };
-  const out = [];
-  for (const [t, n] of Object.entries(want)) for (let i = 0; i < n; i++) {
-    const ids = byType[t]; const id = ids[Math.floor(r() * ids.length)];
-    let p, tries = 0;
-    do { p = spots[Math.floor(r() * spots.length)]; tries++; }
-    while (tries < 200 && (out.some((o) => meters([o.lng, o.lat], p) < 700) || p[1] < 43.222 || p[1] > 43.258 || p[0] < 76.875 || p[0] > 76.955));
-    if (!out.some((o) => o.id === id)) out.push({ id, lng: p[0], lat: p[1] });
-  }
-  return out;
-}
+const kindOf = (s) => s.type;
+const passport = (s) => ({ type: s.type === "сеть" ? "магазин у дома" : s.type, is_key_account: s.type === "сеть", district: "*", locality: "город", area_m2: null, is_new: false, products: {} });
+const factorOf = (around, buyer) => 1 + Math.min(MAX_BOOST, Object.entries(KINDS).reduce((a, [k, v]) => a + (v.buyer === buyer ? v.boost * (around[k] || 0) : 0), 0));
+const whyOf = (around, buyer) => Object.entries(KINDS).filter(([k, v]) => v.buyer === buyer && around[k]).map(([k, v]) => (k === "road" ? "большая улица" : `${v.label.toLowerCase()}: ${around[k]}`)).join(", ");
+const rank = (recs, around) => recs.map((r) => ({ ...r, f: factorOf(around, r.buyer) })).map((r) => ({ ...r, adj: r.units * r.f, adjKzt: r.kzt_month * r.f }))
+  .sort((a, b) => b.money * b.f - a.money * a.f); // expected money, so a risky placement ranks lower
 
 export default function MapTab({ meta }) {
   const box = useRef(), mapRef = useRef(), layers = useRef({});
   const [geo, setGeo] = useState(null);
   const [shops, setShops] = useState(null);
+  const [plans, setPlans] = useState(null);
   const [sel, setSel] = useState(null);
   const [res, setRes] = useState(null);
   const [off, setOff] = useState(new Set());
@@ -55,14 +45,21 @@ export default function MapTab({ meta }) {
       g.major = g.roads.filter((r) => r[0] === 3).flatMap((r) => r[1]);
       setGeo(g);
     });
-    api("/api/shops").then((r) => setShops(r.data));
+    fetch("real_shops.json").then((r) => r.json()).then(async (d) => {
+      // one forecast per shop type (district unknown), then each shop gets its own surroundings
+      const base = {};
+      for (const s of d.shops) { const k = s.type; if (!base[k]) base[k] = (await api("/api/recommend", passport(s))).data.recommend; }
+      setPlans(Object.fromEntries(d.shops.map((s) => { const r = rank(base[s.type], s.around); return [s.id, { top: r.slice(0, 4), kzt: r.slice(0, 4).reduce((a, x) => a + x.adjKzt, 0) }]; })));
+      setShops(d);
+    });
   }, []);
-  const placed = useMemo(() => (geo && shops ? placeShops(geo, shops) : []), [geo, shops]);
-  const radiusOf = (p) => { const s = shops[p.id]; return Math.round(TYPES[kindOf(s)][1] * Math.max(0.6, Math.min(1.6, Math.sqrt((s.area_m2 ?? 80) / 80)))); };
+  const placed = shops?.shops ?? [];
 
   useEffect(() => {
     if (!geo || !shops || mapRef.current) return;
-    const map = L.map(box.current, { preferCanvas: true, zoomControl: true, attributionControl: true, minZoom: 13, maxBounds: [[43.2, 76.85], [43.28, 76.98]] }).setView([43.24, 76.915], 14);
+    const [x0, y0, x1, y1] = shops.box;
+    const map = L.map(box.current, { preferCanvas: true, zoomControl: true, attributionControl: true, minZoom: 14, maxBounds: [[y0 - 0.01, x0 - 0.015], [y1 + 0.01, x1 + 0.015]] }).fitBounds([[y0, x0], [y1, x1]]);
+    setTimeout(() => { map.invalidateSize(); map.fitBounds([[y0, x0], [y1, x1]], { padding: [10, 10] }); }, 50);
     map.attributionControl.setPrefix(false).addAttribution("Карта: © участники OpenStreetMap, Overture Maps Foundation");
     const canvas = L.canvas({ padding: 0.3 }), ll = (ring) => ring.map(([x, y]) => [y, x]);
     const AREA = { res: "#e0dfdf", school: "#ffffe5", green: "#c8e6b0" };
@@ -89,16 +86,17 @@ export default function MapTab({ meta }) {
     geo.pois.filter((p) => p[0] in KINDS).forEach(([k, x, y, name]) => L.circleMarker([y, x], {
       renderer: canvas, radius: 4, color: "#fff", weight: 1, fillColor: KINDS[k].color, fillOpacity: 1 })
       .bindTooltip(`${KINDS[k].label}${name ? ": " + name : ""}`).addTo(groups.current["poi:" + k]));
+    L.rectangle([[y0, x0], [y1, x1]], { color: "#1b2433", weight: 1.5, dashArray: "4 4", fill: false, interactive: false }).addTo(map);
     placed.forEach((p) => {
-      const t = kindOf(shops[p.id]), [color] = TYPES[t];
-      const area = L.circle([p.lat, p.lng], { radius: radiusOf(p), color, weight: 1.5, fillColor: color, fillOpacity: 0.12, interactive: false }).addTo(groups.current[t]);
-      const dot = L.circleMarker([p.lat, p.lng], { radius: 8, color: "#fff", weight: 2.5, fillColor: color, fillOpacity: 1 })
-        .bindTooltip(`${p.id}: ${kindOf(shops[p.id])}`).on("click", () => setSel(p)).addTo(groups.current[t]);
-      layers.current[p.id] = { area, dot };
+      const t = p.type, [color] = TYPES[t], cafe = t === "кафе";
+      const area = L.polygon(p.zone.map(([x, y]) => [y, x]), { color, weight: 1.5, fillColor: color, fillOpacity: 0, opacity: 0, interactive: false }).addTo(groups.current[t]);
+      const dot = L.circleMarker([p.lat, p.lng], { radius: cafe ? 5 : 8, color: "#fff", weight: cafe ? 1.5 : 2.5, fillColor: color, fillOpacity: 1 })
+        .bindTooltip(`${p.name}: ${t}`).on("click", () => setSel(p)).addTo(groups.current[t]);
+      layers.current[p.id] = { area, dot, cafe };
     });
     mapRef.current = map;
-    setSel(placed.find((p) => kindOf(shops[p.id]) === "магазин у дома") ?? placed[0]);
-  }, [geo, shops, placed]);
+    setSel(placed.find((p) => p.type === "продуктовый") ?? placed[0]);
+  }, [geo, shops]);
 
   useEffect(() => {
     const map = mapRef.current; if (!map) return;
@@ -109,29 +107,15 @@ export default function MapTab({ meta }) {
     if (!sel) return;
     Object.entries(layers.current).forEach(([id, l]) => {
       const on = id === sel.id;
-      l.area.setStyle({ weight: on ? 3 : 1.5, fillOpacity: on ? 0.28 : 0.1, dashArray: on ? "6 4" : null });
-      l.dot.setRadius(on ? 11 : 8);
+      l.area.setStyle({ weight: on ? 2.5 : 1.5, opacity: on ? 1 : 0, fillOpacity: on ? 0.22 : 0, dashArray: on ? "6 4" : null });
+      l.dot.setRadius(on ? 11 : l.cafe ? 5 : 8);
     });
     mapRef.current?.panTo([sel.lat, sel.lng]);
-    const s = shops[sel.id];
-    api("/api/recommend", { ...s, outlet_id: sel.id }).then((r) => setRes(r.data));
   }, [sel]);
 
-  const shop = sel && shops?.[sel.id];
-  const radius = sel ? radiusOf(sel) : 0;
-  const here = [sel?.lng, sel?.lat];
-  const counts = useMemo(() => {
-    if (!sel || !geo) return {};
-    const c = Object.fromEntries(Object.keys(KINDS).map((k) => [k, 0]));
-    geo.pois.forEach(([k, x, y]) => { if (k in c && k !== "home" && meters([x, y], here) <= radius) c[k]++; });
-    c.home = geo.homes.filter((p) => meters(p, here) <= radius).length;
-    c.road = geo.major.some((p) => meters(p, here) <= Math.max(radius, 150)) ? 1 : 0;
-    return c;
-  }, [sel, geo, radius]);
-  const factor = (b) => 1 + Math.min(MAX_BOOST, Object.entries(KINDS).reduce((a, [k, v]) => a + (v.buyer === b ? v.boost * (counts[k] || 0) : 0), 0));
-  const why = (b) => Object.entries(KINDS).filter(([k, v]) => v.buyer === b && counts[k]).map(([k, v]) => (k === "road" ? "магистраль" : `${v.label.toLowerCase()}: ${counts[k]}`)).join(", ");
-  const ranked = (res?.recommend ?? []).map((r) => ({ ...r, f: factor(r.buyer) })).map((r) => ({ ...r, adj: r.units * r.f, adjKzt: r.kzt_month * r.f }))
-    .sort((a, b) => b.adjKzt - a.adjKzt).slice(0, 4);
+  const plan = sel && plans?.[sel.id];
+  const list = useMemo(() => (plans ? placed.filter((p) => p.type !== "кафе").sort((a, b) => plans[b.id].kzt - plans[a.id].kzt) : []), [plans, placed]);
+  const ha = (m2) => (m2 >= 1e4 ? `${(m2 / 1e4).toFixed(1).replace(".", ",")} га` : `${Math.round(m2)} м²`);
 
   return (
     <div className="screen mapscreen">
@@ -148,19 +132,31 @@ export default function MapTab({ meta }) {
         </div>
       </div>
       <aside className="side">
-        <p className="demo">Карта, улицы, школы, садики и вузы настоящие (Алматы, OpenStreetMap). <b>Магазины выдуманы</b>: в данных кейса нет адресов. Поправка «от окружения» условная.</p>
-        {shop && <>
-          <h2>{sel.id}: {kindOf(shop)}, {shop.area_m2 ? `${shop.area_m2} м²` : "площадь неизвестна"}</h2>
-          <p className="hint">Зона охвата {radius} м. Внутри:</p>
-          <div className="around">{Object.entries(KINDS).map(([k, v]) => <span key={k}>{v.label}: <b>{k === "road" ? (counts.road ? "да" : "нет") : counts[k] ?? 0}</b></span>)}</div>
-          <h3 className="sub">Что поставить</h3>
-          <div className="rows">{ranked.map((r, i) => (
+        <p className="demo">Настоящие магазины и кафе нескольких кварталов центра Алматы (Overture Maps, OpenStreetMap), {placed.length} точек в пунктирной рамке.
+          <b> Их продаж мы не знаем</b>: прогноз по типу точки из нашей модели и по тому, что попало в зону охвата. Поправка от окружения условная.</p>
+        {sel && plan && <>
+          <h2>{sel.name}</h2>
+          <p className="hint">{sel.type}{sel.addr ? `, ${sel.addr}` : ""}</p>
+          <p className="hint">Зона охвата {ha(sel.zone_m2)}: до {sel.walk} м пешком, без зон ближайших конкурентов{sel.walk <= 500 ? " и без другой стороны больших улиц" : ""}. Внутри:</p>
+          <div className="around">{Object.entries(KINDS).map(([k, v]) => <span key={k}>{k === "road" ? "На большой улице" : v.label}: <b>{k === "road" ? (sel.around.road ? "да" : "нет") : sel.around[k] ?? 0}</b></span>)}</div>
+          <h3 className="sub">Что поставить · +{fmt(plan.kzt)} ₸ в месяц</h3>
+          <div className="rows">{plan.top.map((r, i) => (
             <div key={r.sku_id} className="line">
               <b className="n">{i + 1}</b>
               <div><div className="nm">{r.name}</div>
                 <div className="mini">{Math.round(r.adj)} шт./мес · +{fmt(r.adjKzt)} ₸ · <Chance p={r.chance} short /></div>
-                <div className="mini muted">{r.f > 1.001 ? `Рядом ${why(r.buyer)}: +${Math.round((r.f - 1) * 100)}%` : "Окружение не меняет прогноз"}</div></div>
+                <div className="mini muted">{r.f > 1.001 ? `Рядом ${whyOf(sel.around, r.buyer)}: +${Math.round((r.f - 1) * 100)}%` : "Окружение не меняет прогноз"}</div></div>
             </div>))}</div>
+        </>}
+        {list.length > 0 && <>
+          <h3 className="sub">Все магазины квартала · {list.length}</h3>
+          <div className="rows">{list.map((p, i) => (
+            <button key={p.id} className={"line pick" + (sel?.id === p.id ? " on" : "")} onClick={() => setSel(p)}>
+              <b className="n">{i + 1}</b>
+              <div className="nm">{p.name} <span className="muted">· {p.type}</span></div>
+              <div className="mini">+{fmt(plans[p.id].kzt)} ₸ в месяц · лучший товар: {plans[p.id].top[0]?.name}</div>
+            </button>))}</div>
+          <p className="mini muted">Кафе на карте тоже можно нажать. Шанс продажи взят из модели без поправки от окружения.</p>
         </>}
       </aside>
     </div>
