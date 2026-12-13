@@ -122,79 +122,65 @@ python site/tools/export.py --data data
 
 ## Запуск
 
-Понадобятся две вещи:
+Нужен **Python 3.12** ([python.org/downloads](https://www.python.org/downloads/); на Windows при установке поставьте галочку «Add python.exe to PATH») и интернет. Данные кейса уже лежат в папке `data/`, отдельно ничего скачивать не нужно.
 
-- **Python 3.12.** Скачайте с [python.org/downloads](https://www.python.org/downloads/). На Windows при установке поставьте галочку **«Add python.exe to PATH»**.
-- **Интернет** на время первого запуска: скрипт скачает библиотеки.
+Скопируйте команды целиком и вставьте в терминал.
 
-### Шаг 1. Скачайте код
+**Windows (PowerShell):**
 
-Самый простой способ: вверху этой страницы нажмите зелёную кнопку **Code → Download ZIP** и распакуйте архив. Получится папка `polka_ai-main`. Можно и через git: `git clone https://github.com/imlostfromlight/polka_ai`.
-
-### Шаг 2. Положите рядом данные кейса
-
-Распакуйте архив кейса от организаторов. В нём есть папка `data` с файлами `outlets.csv`, `shipments.csv` и другими. Скопируйте эту папку **целиком** внутрь папки с кодом, рядом с файлом `run.bat`. Должно получиться так:
-
-```
-polka_ai-main/
-├── data/                  ← папка из архива кейса
-│   ├── outlets.csv
-│   ├── reps.csv
-│   ├── shipments.csv
-│   ├── shipments_monthly.csv
-│   ├── skus.csv
-│   ├── test_pairs.csv
-│   └── val_pairs.csv
-├── metrix/
-├── results/
-├── run.bat
-├── run.sh
-├── requirements.txt
-└── README.md
+```powershell
+git clone https://github.com/imlostfromlight/polka_ai
+cd polka_ai
+.\run.bat
 ```
 
-### Шаг 3. Запустите
+**Mac или Linux (Терминал):**
 
-| Система | Что сделать |
-|---|---|
-| Windows | дважды щёлкните по файлу **`run.bat`** |
-| Mac, Linux | откройте Терминал в этой папке и выполните **`./run.sh`** |
+```bash
+git clone https://github.com/imlostfromlight/polka_ai
+cd polka_ai
+./run.sh
+```
 
-Скрипт сам создаст окружение, поставит библиотеки, посчитает ответ и сравнит его с тем, что мы сдали. Первый раз это занимает около минуты, потом около 10 секунд. В конце должно быть написано:
+Скрипт сам создаст окружение `.venv`, поставит библиотеки из `requirements.txt`, посчитает ответ и сравнит его с отправленным. Первый раз это около минуты, дальше около 10 секунд.
+
+### Как доказать, что результат совпадает
+
+Мы сдали файлы, которые лежат в `results/`. Новый расчёт пишется в `submission/`. В конце скрипт сам сравнивает их по каждой строке и печатает:
 
 ```
+categories.csv: совпадает с results/
+forecast.csv: совпадает с results/
+plan.csv: совпадает с results/
 Ответ тот же, что мы сдали.
 ```
 
-### Где результат
-
-В папке с кодом появится папка `submission/` с файлами `categories.csv`, `forecast.csv`, `plan.csv` и `method.md`. Повторный запуск даёт тот же ответ. Ответ, который мы отправили организаторам, лежит в `results/`.
+Сравнить ещё раз можно командой `.venv\Scripts\python verify.py` на Windows или `.venv/bin/python verify.py` на Mac.
 
 <details>
-<summary><b>Если скрипт не сработал: те же шаги вручную или в Docker</b></summary>
+<summary><b>Без скриптов: те же шаги вручную или в Docker</b></summary>
 
-Откройте терминал в папке с кодом (на Windows: PowerShell) и выполните по очереди:
+Windows (PowerShell):
 
-```bash
-python3.12 -m venv .venv           # на Windows: py -3.12 -m venv .venv
-source .venv/bin/activate          # на Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-python -m metrix
-python verify.py                   # сравнить с results/
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m metrix
+.venv\Scripts\python verify.py
 ```
 
-Если PowerShell пишет, что запуск скриптов запрещён, сначала выполните `Set-ExecutionPolicy -Scope Process Bypass`.
-
-Если Python 3.12 поставить нельзя, а Docker есть:
+Mac или Linux:
 
 ```bash
-docker build -t polka .
-docker run --rm -v "$PWD/data:/app/data" -v "$PWD/submission:/app/submission" polka
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m metrix
+.venv/bin/python verify.py
 ```
 
-В PowerShell вместо `$PWD` пишите `${PWD}`.
+Если Python 3.12 нет, а Docker есть: `docker build -t polka .` и потом `docker run --rm polka`.
 
-Если данные лежат в другом месте, укажите путь: `run.bat путь\к\data`, `./run.sh путь/к/data` или `python -m metrix --data путь/к/data`. По умолчанию путь задан в `DATA` в файле `metrix/config.py`.
+Данные в другой папке: `python -m metrix --data путь/к/data`. По умолчанию путь задан в `DATA` в файле `metrix/config.py`.
 
 </details>
 

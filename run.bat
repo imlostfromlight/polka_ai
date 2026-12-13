@@ -21,3 +21,4 @@ if not exist .venv %PY% -m venv .venv || exit /b 1
 .venv\Scripts\python -m pip install -q --disable-pip-version-check -r requirements.txt || exit /b 1
 .venv\Scripts\python -m metrix --data "%DATA%" || exit /b 1
 .venv\Scripts\python verify.py
+pause
