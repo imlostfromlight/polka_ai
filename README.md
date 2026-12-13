@@ -122,23 +122,45 @@ python site/tools/export.py --data data
 
 ## Запуск
 
-Нужен **Python 3.12**. Версии библиотек закреплены в `requirements.txt`.
+Нужен **Python 3.12** и интернет для установки библиотек. Версии библиотек закреплены в `requirements.txt`.
 
 1. Положите папку `data/` из архива кейса в корень репозитория.
-2. Выполните команды:
+2. Запустите одну команду:
+
+| Система | Команда |
+|---|---|
+| Windows | `run.bat` (или двойной щелчок по файлу) |
+| Mac, Linux | `./run.sh` |
+
+Скрипт сам создаст окружение `.venv`, поставит библиотеки, посчитает ответ и сравнит его с отправленным в `results/`. В конце должно быть «Ответ тот же, что мы сдали».
+
+В папке `submission/` появятся `categories.csv`, `forecast.csv`, `plan.csv` и `method.md`. Первый запуск занимает около минуты (установка библиотек), сам расчёт около 10 секунд. Повторный запуск даёт тот же ответ.
+
+<details>
+<summary><b>То же самое вручную или в Docker</b></summary>
+
+Вручную:
 
 ```bash
 python3.12 -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate          # на Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python -m metrix
+python verify.py                   # сравнить с results/
 ```
 
-На Windows вторая команда такая: `.venv\Scripts\activate`.
+В Docker, если на ноутбуке нет Python 3.12:
 
-В папке `submission/` появятся `categories.csv`, `forecast.csv`, `plan.csv` и `method.md`. Первый запуск занимает до двух минут, следующие несколько секунд. Повторный запуск даёт тот же ответ.
+```bash
+docker build -t polka .
+docker run --rm -v "$PWD/data:/app/data" -v "$PWD/submission:/app/submission" polka
+```
 
-Если данные лежат в другом месте, укажите путь: `python -m metrix --data путь/к/data`. По умолчанию он задан в `DATA` в файле `metrix/config.py`.
+В PowerShell вместо `$PWD` пишите `${PWD}`.
+
+</details>
+
+Если данные лежат в другом месте, укажите путь: `run.bat путь\к\data`, `./run.sh путь/к/data` или `python -m metrix --data путь/к/data`. По умолчанию он задан в `DATA` в файле `metrix/config.py`.
 
 <details>
 <summary><b>Как собрать архив с ответами</b></summary>
