@@ -122,23 +122,67 @@ python site/tools/export.py --data data
 
 ## Запуск
 
-Нужен **Python 3.12**. Версии библиотек закреплены в `requirements.txt`.
+Нужен **Python 3.12** ([python.org/downloads](https://www.python.org/downloads/); на Windows при установке поставьте галочку «Add python.exe to PATH») и интернет. Данные кейса уже лежат в папке `data/`, отдельно ничего скачивать не нужно.
 
-1. Положите папку `data/` из архива кейса в корень репозитория.
-2. Выполните команды:
+Скопируйте команды целиком и вставьте в терминал.
+
+**Windows (PowerShell):**
+
+```powershell
+git clone https://github.com/imlostfromlight/polka_ai
+cd polka_ai
+.\run.bat
+```
+
+**Mac или Linux (Терминал):**
+
+```bash
+git clone https://github.com/imlostfromlight/polka_ai
+cd polka_ai
+./run.sh
+```
+
+Скрипт сам создаст окружение `.venv`, поставит библиотеки из `requirements.txt`, посчитает ответ и сравнит его с отправленным. Первый раз это около минуты, дальше около 10 секунд.
+
+### Как доказать, что результат совпадает
+
+Мы сдали файлы, которые лежат в `results/`. Новый расчёт пишется в `submission/`. В конце скрипт сам сравнивает их по каждой строке и печатает:
+
+```
+categories.csv: совпадает с results/
+forecast.csv: совпадает с results/
+plan.csv: совпадает с results/
+Ответ тот же, что мы сдали.
+```
+
+Сравнить ещё раз можно командой `.venv\Scripts\python verify.py` на Windows или `.venv/bin/python verify.py` на Mac.
+
+<details>
+<summary><b>Без скриптов: те же шаги вручную или в Docker</b></summary>
+
+Windows (PowerShell):
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m metrix
+.venv\Scripts\python verify.py
+```
+
+Mac или Linux:
 
 ```bash
 python3.12 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python -m metrix
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m metrix
+.venv/bin/python verify.py
 ```
 
-На Windows вторая команда такая: `.venv\Scripts\activate`.
+Если Python 3.12 нет, а Docker есть: `docker build -t polka .` и потом `docker run --rm polka`.
 
-В папке `submission/` появятся `categories.csv`, `forecast.csv`, `plan.csv` и `method.md`. Первый запуск занимает до двух минут, следующие несколько секунд. Повторный запуск даёт тот же ответ.
+Данные в другой папке: `python -m metrix --data путь/к/data`. По умолчанию путь задан в `DATA` в файле `metrix/config.py`.
 
-Если данные лежат в другом месте, укажите путь: `python -m metrix --data путь/к/data`. По умолчанию он задан в `DATA` в файле `metrix/config.py`.
+</details>
 
 <details>
 <summary><b>Как собрать архив с ответами</b></summary>
