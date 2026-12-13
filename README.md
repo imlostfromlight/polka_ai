@@ -122,34 +122,70 @@ python site/tools/export.py --data data
 
 ## Запуск
 
-Нужен **Python 3.12** и интернет для установки библиотек. Версии библиотек закреплены в `requirements.txt`.
+Понадобятся две вещи:
 
-1. Положите папку `data/` из архива кейса в корень репозитория.
-2. Запустите одну команду:
+- **Python 3.12.** Скачайте с [python.org/downloads](https://www.python.org/downloads/). На Windows при установке поставьте галочку **«Add python.exe to PATH»**.
+- **Интернет** на время первого запуска: скрипт скачает библиотеки.
 
-| Система | Команда |
+### Шаг 1. Скачайте код
+
+Самый простой способ: вверху этой страницы нажмите зелёную кнопку **Code → Download ZIP** и распакуйте архив. Получится папка `polka_ai-main`. Можно и через git: `git clone https://github.com/imlostfromlight/polka_ai`.
+
+### Шаг 2. Положите рядом данные кейса
+
+Распакуйте архив кейса от организаторов. В нём есть папка `data` с файлами `outlets.csv`, `shipments.csv` и другими. Скопируйте эту папку **целиком** внутрь папки с кодом, рядом с файлом `run.bat`. Должно получиться так:
+
+```
+polka_ai-main/
+├── data/                  ← папка из архива кейса
+│   ├── outlets.csv
+│   ├── reps.csv
+│   ├── shipments.csv
+│   ├── shipments_monthly.csv
+│   ├── skus.csv
+│   ├── test_pairs.csv
+│   └── val_pairs.csv
+├── metrix/
+├── results/
+├── run.bat
+├── run.sh
+├── requirements.txt
+└── README.md
+```
+
+### Шаг 3. Запустите
+
+| Система | Что сделать |
 |---|---|
-| Windows | `run.bat` (или двойной щелчок по файлу) |
-| Mac, Linux | `./run.sh` |
+| Windows | дважды щёлкните по файлу **`run.bat`** |
+| Mac, Linux | откройте Терминал в этой папке и выполните **`./run.sh`** |
 
-Скрипт сам создаст окружение `.venv`, поставит библиотеки, посчитает ответ и сравнит его с отправленным в `results/`. В конце должно быть «Ответ тот же, что мы сдали».
+Скрипт сам создаст окружение, поставит библиотеки, посчитает ответ и сравнит его с тем, что мы сдали. Первый раз это занимает около минуты, потом около 10 секунд. В конце должно быть написано:
 
-В папке `submission/` появятся `categories.csv`, `forecast.csv`, `plan.csv` и `method.md`. Первый запуск занимает около минуты (установка библиотек), сам расчёт около 10 секунд. Повторный запуск даёт тот же ответ.
+```
+Ответ тот же, что мы сдали.
+```
+
+### Где результат
+
+В папке с кодом появится папка `submission/` с файлами `categories.csv`, `forecast.csv`, `plan.csv` и `method.md`. Повторный запуск даёт тот же ответ. Ответ, который мы отправили организаторам, лежит в `results/`.
 
 <details>
-<summary><b>То же самое вручную или в Docker</b></summary>
+<summary><b>Если скрипт не сработал: те же шаги вручную или в Docker</b></summary>
 
-Вручную:
+Откройте терминал в папке с кодом (на Windows: PowerShell) и выполните по очереди:
 
 ```bash
-python3.12 -m venv .venv
+python3.12 -m venv .venv           # на Windows: py -3.12 -m venv .venv
 source .venv/bin/activate          # на Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python -m metrix
 python verify.py                   # сравнить с results/
 ```
 
-В Docker, если на ноутбуке нет Python 3.12:
+Если PowerShell пишет, что запуск скриптов запрещён, сначала выполните `Set-ExecutionPolicy -Scope Process Bypass`.
+
+Если Python 3.12 поставить нельзя, а Docker есть:
 
 ```bash
 docker build -t polka .
@@ -158,9 +194,9 @@ docker run --rm -v "$PWD/data:/app/data" -v "$PWD/submission:/app/submission" po
 
 В PowerShell вместо `$PWD` пишите `${PWD}`.
 
-</details>
+Если данные лежат в другом месте, укажите путь: `run.bat путь\к\data`, `./run.sh путь/к/data` или `python -m metrix --data путь/к/data`. По умолчанию путь задан в `DATA` в файле `metrix/config.py`.
 
-Если данные лежат в другом месте, укажите путь: `run.bat путь\к\data`, `./run.sh путь/к/data` или `python -m metrix --data путь/к/data`. По умолчанию он задан в `DATA` в файле `metrix/config.py`.
+</details>
 
 <details>
 <summary><b>Как собрать архив с ответами</b></summary>
